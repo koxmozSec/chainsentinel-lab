@@ -85,8 +85,3 @@ export class FixtureRiskProvider implements RiskSignalProvider {
     return { ok: true, checkedAt: new Date().toISOString() };
   }
 }
-
-export const defaultBlockchainProvider: BlockchainDataProvider =
-  new FixtureBlockchainProvider();
-
-export const defaultRiskProvider: RiskSignalProvider = new FixtureRiskProvider();

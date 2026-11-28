@@ -2,9 +2,6 @@
 
 import { useEffect, useState } from "react";
 
-import { runInvestigation } from "@/lib/orchestrator";
-import { defaultBlockchainProvider, defaultRiskProvider } from "@/lib/providers";
-import { findAddressFixture } from "@/data/fixtures";
 import type { Investigation } from "@/lib/domain/types";
 import { saveCase } from "@/lib/local-cases";
 import { downloadInvestigationJson } from "@/lib/export";
@@ -26,7 +23,13 @@ type State =
   | { kind: "ready"; investigation: Omit<Investigation, "notes" | "conclusion"> }
   | { kind: "error"; message: string };
 
-export function InvestigationResult({ subject }: { subject: string }) {
+export function InvestigationResult({
+  subject,
+  demo = false,
+}: {
+  subject: string;
+  demo?: boolean;
+}) {
   const [state, setState] = useState<State>({ kind: "idle" });
 
   useEffect(() => {
@@ -39,14 +42,18 @@ export function InvestigationResult({ subject }: { subject: string }) {
     setState({ kind: "loading" });
     (async () => {
       try {
-        const partial = await runInvestigation({
-          network: "ethereum-mainnet",
-          subjectType: v.type,
-          subject: v.checksummed,
-          blockchain: defaultBlockchainProvider,
-          risk: defaultRiskProvider,
-        });
-        if (!cancelled) setState({ kind: "ready", investigation: partial });
+        // The investigation runs server-side: the browser only receives the
+        // normalised domain objects, never a provider payload.
+        const query = demo ? "?demo=1" : "";
+        const res = await fetch(
+          `/api/investigate/${encodeURIComponent(v.checksummed)}${query}`,
+          { cache: "no-store" },
+        );
+        const payload = await res.json();
+        if (!res.ok) {
+          throw new Error(payload?.error ?? `status ${res.status}`);
+        }
+        if (!cancelled) setState({ kind: "ready", investigation: payload });
       } catch (err) {
         if (!cancelled) {
           setState({
@@ -59,7 +66,7 @@ export function InvestigationResult({ subject }: { subject: string }) {
     return () => {
       cancelled = true;
     };
-  }, [subject]);
+  }, [subject, demo]);
 
   if (state.kind === "error") {
     return (
@@ -89,7 +96,6 @@ export function InvestigationResult({ subject }: { subject: string }) {
   }
 
   const inv = state.investigation;
-  const fixture = inv.subjectType === "address" ? findAddressFixture(inv.subject as `0x${string}`) : undefined;
 
   async function onSave() {
     const full: Investigation = { ...inv, notes: "" };
@@ -141,7 +147,7 @@ export function InvestigationResult({ subject }: { subject: string }) {
         subjectType={inv.subjectType}
         subject={inv.subject}
         coverage={inv.providerCoverage}
-        fixture={fixture}
+        profile={inv.subjectProfile}
       />
 
       <ActivitySection transactions={inv.transactions} />

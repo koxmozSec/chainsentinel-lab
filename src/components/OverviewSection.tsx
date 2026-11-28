@@ -1,26 +1,24 @@
-import type { Address } from "viem";
-
 import { CopyButton } from "./CopyButton";
 import { StatusBadge } from "./StatusBadge";
-import type { Investigation, ProviderCoverage, SubjectType } from "@/lib/domain/types";
-import { findAddressFixture } from "@/data/fixtures";
-import { formatTimestamp } from "@/lib/format";
+import type {
+  Investigation,
+  ProviderCoverage,
+  SubjectProfile,
+  SubjectType,
+} from "@/lib/domain/types";
+import { formatEth, formatTimestamp } from "@/lib/format";
 
 export function OverviewSection({
   subjectType,
   subject,
   coverage,
-  fixture,
+  profile,
 }: {
   subjectType: SubjectType;
   subject: string;
   coverage: ProviderCoverage[];
-  fixture: ReturnType<typeof findAddressFixture>;
+  profile?: SubjectProfile;
 }) {
-  const summary = fixture?.blurb ?? (subjectType === "address"
-    ? "No fixture blurb available for this address."
-    : "No fixture summary for this transaction.");
-
   return (
     <section aria-labelledby="overview-heading" className="panel p-4 md:p-5">
       <div className="flex items-baseline justify-between gap-3">
@@ -36,15 +34,23 @@ export function OverviewSection({
           <dt className="text-text-secondary">Subject kind</dt>
           <dd>{subjectType === "address" ? "Ethereum address" : "Transaction hash"}</dd>
         </div>
-        {subjectType === "address" && fixture ? (
+        {profile ? (
           <>
             <div>
-              <dt className="text-text-secondary">Label (fixture)</dt>
-              <dd>{fixture.label}</dd>
+              <dt className="text-text-secondary">Label</dt>
+              <dd>{profile.label ?? "—"}</dd>
             </div>
             <div>
               <dt className="text-text-secondary">Account kind</dt>
-              <dd className="uppercase">{fixture.accountKind}</dd>
+              <dd className="uppercase">{profile.accountKind ?? "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-text-secondary">Balance</dt>
+              <dd>{formatEth(profile.balanceWei)}</dd>
+            </div>
+            <div>
+              <dt className="text-text-secondary">Explorer tags</dt>
+              <dd>{profile.tags?.length ? profile.tags.join(", ") : "—"}</dd>
             </div>
           </>
         ) : null}
@@ -55,10 +61,25 @@ export function OverviewSection({
             <CopyButton value={subject} />
           </dd>
         </div>
-        <div className="md:col-span-2">
-          <dt className="text-text-secondary">Notes (fixture)</dt>
-          <dd className="text-text-primary">{summary}</dd>
-        </div>
+        {profile?.sourceUrl ? (
+          <div className="md:col-span-2">
+            <dt className="text-text-secondary">Profile source</dt>
+            <dd>
+              <a
+                href={profile.sourceUrl}
+                target="_blank"
+                rel="noopener"
+                className="underline text-info hover:text-text-primary"
+              >
+                {profile.providerId}
+              </a>
+              <span className="text-text-secondary">
+                {" "}
+                · observed {formatTimestamp(profile.observedAt)}
+              </span>
+            </dd>
+          </div>
+        ) : null}
       </dl>
       <div className="mt-5">
         <h3 className="text-sm text-text-secondary mb-2">Source coverage</h3>

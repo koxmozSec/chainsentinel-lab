@@ -175,6 +175,7 @@ describe("runInvestigation - address path", () => {
       network: "ethereum-mainnet",
       subjectType: "address",
       subject: SAMPLE_ADDRESS,
+      timeoutMs: 200,
       blockchain: new StubChain({
         status: "success",
         data: [],
