@@ -9,14 +9,18 @@ import type {
   ProviderResult,
   RiskSignal,
   RiskSignalProvider,
+  SubjectProfile,
 } from "@/lib/domain/types";
 
 // ponytail: each provider call is wrapped in a Promise.race with a hard
-// timeout so a slow/hung real adapter never blocks the orchestrator. Set
-// timeout to a generous value because the fixture path is synchronous-ish
-// and the only real cost is the overhead of an extra Promise.
+// timeout so a slow/hung real adapter never blocks the orchestrator. The
+// budget is generous because the live sources are real network calls (the
+// sanctions CSV is ~5.8 MB) and the route handler has a wider ceiling
+// (maxDuration in the API route). Each provider also carries its own,
+// shorter timeout and reports the failure itself, so this race is only the
+// last-resort backstop.
 
-const PROVIDER_TIMEOUT_MS = 8_000;
+const PROVIDER_TIMEOUT_MS = 40_000;
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -37,8 +41,11 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-function safe<T>(p: Promise<ProviderResult<T>>): Promise<ProviderResult<T>> {
-  return withTimeout(p, PROVIDER_TIMEOUT_MS).catch(
+function safe<T>(
+  p: Promise<ProviderResult<T>>,
+  timeoutMs: number,
+): Promise<ProviderResult<T>> {
+  return withTimeout(p, timeoutMs).catch(
     (err): ProviderResult<T> => {
       const isTimeout =
         err instanceof Error && err.message === "provider_timeout";
@@ -131,37 +138,68 @@ export type InvestigationRunInput = {
   subjectType: Investigation["subjectType"];
   subject: string;
   blockchain: BlockchainDataProvider;
-  risk?: RiskSignalProvider;
+  /** One risk provider, or several (each gets its own coverage row). */
+  risk?: RiskSignalProvider | RiskSignalProvider[];
+  /** Per-call provider budget. Defaults to PROVIDER_TIMEOUT_MS. */
+  timeoutMs?: number;
 };
+
+function riskProvidersOf(
+  risk: InvestigationRunInput["risk"],
+): RiskSignalProvider[] {
+  if (!risk) return [];
+  return Array.isArray(risk) ? risk : [risk];
+}
 
 export async function runInvestigation(
   input: InvestigationRunInput,
 ): Promise<Omit<Investigation, "notes" | "conclusion">> {
   const now = new Date().toISOString();
+  const timeoutMs = input.timeoutMs ?? PROVIDER_TIMEOUT_MS;
 
   if (input.subjectType === "address") {
     const address = input.subject as Address;
-    const [chainRes, riskRes] = await Promise.all([
-      safe(input.blockchain.getAddressActivity(address)),
-      input.risk ? safe(input.risk.screenAddress(address)) : Promise.resolve(null),
+    const riskProviders = riskProvidersOf(input.risk);
+    const profilePromise = input.blockchain.getSubjectProfile
+      ? safe(input.blockchain.getSubjectProfile(address), timeoutMs)
+      : Promise.resolve(null);
+
+    const [chainRes, riskResults, profileRes] = await Promise.all([
+      safe(input.blockchain.getAddressActivity(address), timeoutMs),
+      Promise.all(
+        riskProviders.map((p) => safe(p.screenAddress(address), timeoutMs)),
+      ),
+      profilePromise,
     ]);
 
-    const riskCoverage: ProviderCoverage = input.risk
-      ? coverageFrom(input.risk.id, riskRes as ProviderResult<RiskSignal[]>)
-      : {
-          providerId: "risk",
-          status: "not_configured",
-          message: "Risk source not configured.",
-          checkedAt: now,
-        };
+    const riskCoverage: ProviderCoverage[] =
+      riskProviders.length > 0
+        ? riskProviders.map((p, i) =>
+            coverageFrom(p.id, riskResults[i] as ProviderResult<RiskSignal[]>),
+          )
+        : [
+            {
+              providerId: "risk",
+              status: "not_configured",
+              message: "Risk source not configured.",
+              checkedAt: now,
+            },
+          ];
     const coverage: ProviderCoverage[] = [
       coverageFrom(input.blockchain.id, chainRes),
-      riskCoverage,
+      ...riskCoverage,
     ];
 
     const transactions =
       chainRes.status === "success" ? chainRes.data : [];
-    const signals = riskRes && riskRes.status === "success" ? riskRes.data : [];
+    const signals = riskResults.flatMap((r) =>
+      r.status === "success" ? r.data : [],
+    );
+
+    const subjectProfile: SubjectProfile | undefined =
+      profileRes && profileRes.status === "success"
+        ? profileRes.data
+        : undefined;
 
     return {
       schemaVersion: 1,
@@ -175,12 +213,13 @@ export async function runInvestigation(
       providerCoverage: coverage,
       transactions,
       signals,
+      subjectProfile,
     };
   }
 
   // transaction path
   const hash = input.subject as Hash;
-  const chainRes = await safe(input.blockchain.getTransaction(hash));
+  const chainRes = await safe(input.blockchain.getTransaction(hash), timeoutMs);
   const coverage: ProviderCoverage[] = [
     coverageFrom(input.blockchain.id, chainRes),
     {
