@@ -51,7 +51,7 @@ export function ActivitySection({ transactions }: { transactions: ChainTransacti
                         rel="noopener noreferrer"
                         className="ml-2 underline text-info hover:text-text-primary"
                       >
-                        Etherscan
+                        Explorer
                       </a>
                     )}
                   </td>
