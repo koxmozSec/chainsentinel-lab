@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { InvestigationResult } from "@/components/InvestigationResult";
 
 type Params = Promise<{ subject: string }>;
@@ -14,10 +15,17 @@ export default async function InvestigationPage({
   const { demo } = await searchParams;
   return (
     <div className="space-y-4">
-      <nav className="text-xs text-text-secondary">
-        <a href="/" className="hover:text-text-primary underline">
-          ← New investigation
-        </a>
+      <nav aria-label="Breadcrumb" className="flex items-center justify-between gap-3">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2 px-3 py-1.5 text-xs uppercase tracking-wider border border-border bg-surface hover:bg-surface-raised hover:border-border-strong text-text-secondary hover:text-text-primary rounded-sm transition-colors"
+        >
+          <span aria-hidden="true">←</span>
+          <span>New investigation</span>
+        </Link>
+        <span className="label-kicker hidden sm:inline">
+          Case Workspace // Ethereum Mainnet
+        </span>
       </nav>
       <InvestigationResult subject={subject} demo={demo === "1"} />
     </div>
