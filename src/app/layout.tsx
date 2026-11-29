@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PrivateAnalytics } from "@/components/PrivateAnalytics";
 import { PrivateSpeedInsights } from "@/components/PrivateSpeedInsights";
 
 import "./globals.css";
@@ -70,6 +71,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </main>
           </div>
         </div>
+        <PrivateAnalytics />
         <PrivateSpeedInsights />
       </body>
     </html>
