@@ -2,17 +2,31 @@ export const metadata = { title: "About · ChainSentinel Lab" };
 
 const DATA_SOURCES = [
   {
-    id: "fixture-blockchain",
-    label: "Fixture blockchain source (MVP)",
+    id: "blockscout",
+    label: "Blockscout — Ethereum mainnet public API",
     description:
-      "Local fixtures covering a handful of well-known addresses. Real providers (Blockchair, BlockCypher, or a self-hosted index) will replace this once terms are revalidated at implementation time.",
-    state: "fixture",
+      "Address activity, token transfers, transaction details and address metadata (label, balance, scam flag, explorer tags). No API key. Chain facts only; it does not score risk.",
+    state: "live",
   },
   {
-    id: "community-abuse-reports",
-    label: "Community abuse-report feed (fixture)",
+    id: "ofac-sdn",
+    label: "US OFAC SDN list (sanctions)",
     description:
-      "Fixture-based stand-in for ChainAbuse. Real wiring requires API key, terms review, and verification of what its confidence field actually means.",
+      "The official Specially Designated Nationals list from the US Treasury. Addresses are read from the 'Digital Currency Address - ETH' fields; the entity name and programme are reported verbatim.",
+    state: "live",
+  },
+  {
+    id: "blockscout-labels",
+    label: "Blockscout address labels (scam flag, explorer tags)",
+    description:
+      "A second, independent surface from the explorer: whether the address is flagged as a scam address and which entity tags it carries.",
+    state: "live",
+  },
+  {
+    id: "fixture-blockchain",
+    label: "Local fixture set (demo mode)",
+    description:
+      "A handful of well-known addresses with illustrative activity. Used when live sources are unavailable or when the demo case is requested explicitly. Demo results are always marked as such.",
     state: "fixture",
   },
   {

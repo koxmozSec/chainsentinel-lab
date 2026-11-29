@@ -79,6 +79,23 @@ export type ProviderCoverage = {
   sourcesChecked?: string[];
 };
 
+/**
+ * Metadata the chain source holds about the address itself (label, account
+ * kind, scam flag, balance). Kept apart from the transaction list because it
+ * comes from a different endpoint and a different provider surface.
+ */
+export type SubjectProfile = {
+  providerId: string;
+  label?: string;
+  accountKind?: "eoa" | "contract";
+  isScam?: boolean;
+  tags?: string[];
+  balanceWei?: string;
+  exchangeRate?: number;
+  observedAt: string;
+  sourceUrl?: string;
+};
+
 export type Investigation = {
   schemaVersion: 1;
   id: string;
@@ -93,6 +110,10 @@ export type Investigation = {
   signals: RiskSignal[];
   notes: string;
   conclusion?: string;
+  /** Metadata about the address itself, when the chain source exposes it. */
+  subjectProfile?: SubjectProfile;
+  /** True when the run used local fixtures instead of live sources. */
+  demoMode?: boolean;
 };
 
 export type ProviderResult<T> =
@@ -118,12 +139,37 @@ export interface BlockchainDataProvider {
     cursor?: string,
   ): Promise<ProviderResult<ChainTransaction[]>>;
   getTransaction(hash: Hash): Promise<ProviderResult<ChainTransaction>>;
+  /** Optional: metadata about the address itself (label, kind, balance). */
+  getSubjectProfile?(
+    address: Address,
+  ): Promise<ProviderResult<SubjectProfile>>;
 }
 
 export interface RiskSignalProvider {
   id: string;
   screenAddress(address: Address): Promise<ProviderResult<RiskSignal[]>>;
   healthCheck(): Promise<{ ok: boolean; checkedAt: string }>;
+}
+
+/** Provider ids that answer chain questions. */
+export const CHAIN_PROVIDER_IDS: readonly string[] = [
+  "blockscout",
+  "fixture-blockchain",
+];
+
+/** Provider ids that answer risk questions. */
+export const RISK_PROVIDER_IDS: readonly string[] = [
+  "ofac-sdn",
+  "blockscout-labels",
+  "community-abuse-reports",
+];
+
+export function isChainProvider(id: string): boolean {
+  return CHAIN_PROVIDER_IDS.includes(id);
+}
+
+export function isRiskProvider(id: string): boolean {
+  return RISK_PROVIDER_IDS.includes(id);
 }
 
 export function isAddress(value: string): value is Address {

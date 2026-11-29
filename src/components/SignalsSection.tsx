@@ -1,4 +1,5 @@
 import type { ProviderCoverage, RiskSignal } from "@/lib/domain/types";
+import { isRiskProvider } from "@/lib/domain/types";
 import { SeverityChip } from "./StatusBadge";
 import { formatTimestamp } from "@/lib/format";
 
@@ -9,7 +10,9 @@ export function SignalsSection({
   signals: RiskSignal[];
   coverage: ProviderCoverage[];
 }) {
-  const riskCoverage = coverage.filter((c) => c.providerId !== "fixture-blockchain" && c.providerId !== "risk-not-applicable");
+  const riskCoverage = coverage.filter(
+    (c) => isRiskProvider(c.providerId) && c.providerId !== "risk-not-applicable",
+  );
   const hasNoSignalConfig = riskCoverage.length > 0;
 
   return (
