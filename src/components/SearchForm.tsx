@@ -25,7 +25,7 @@ export function SearchForm() {
   function onDemo() {
     const demo = demoAddress();
     setRaw(demo);
-    router.push(`/investigate/${demo}`);
+    router.push(`/investigate/${demo}?demo=1`);
   }
 
   return (
