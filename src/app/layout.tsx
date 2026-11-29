@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PrivateSpeedInsights } from "@/components/PrivateSpeedInsights";
 
 import "./globals.css";
 
@@ -69,6 +70,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </main>
           </div>
         </div>
+        <PrivateSpeedInsights />
       </body>
     </html>
   );
