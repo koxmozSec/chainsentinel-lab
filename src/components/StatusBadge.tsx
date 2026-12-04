@@ -34,7 +34,7 @@ export function StatusBadge({ status }: { status: CoverageStatus }) {
 
 export function SeverityChip({ severity }: { severity?: string }) {
   if (!severity) return null;
-  const normalized = severity.toLowerCase();
+  const normalized = severity.trim().toLowerCase();
   const tone =
     normalized === "high"
       ? "border-high-risk/60 text-high-risk bg-high-risk/10"
